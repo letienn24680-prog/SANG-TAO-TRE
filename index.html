@@ -1,0 +1,1898 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
+  <title>THPT Trần Hưng Đạo - Quản lý lớp học</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.0.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    :root {
+      --lms-primary: #0D7C66;
+      --lms-secondary: #1E3E62;
+      --lms-accent: #F0932B;
+      --lms-bg: #f0f4f8;
+      --sidebar-width: 260px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      background: var(--lms-bg);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      color: #2c3e50;
+      min-height: 100vh;
+      margin: 0;
+    }
+    #loadingOverlay {
+      position: fixed;
+      top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(255,255,255,0.9);
+      display: none;
+      justify-content: center;
+      align-items: center;
+      z-index: 9999;
+      flex-direction: column;
+    }
+    #loadingOverlay.show { display: flex; }
+    .spinner-lms {
+      width: 3.5rem; height: 3.5rem;
+      border: 5px solid rgba(13,124,102,0.2);
+      border-top-color: var(--lms-primary);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    #loadingOverlay p { margin-top: 1rem; color: var(--lms-secondary); font-weight: 600; font-size: 1rem; }
+    #authScreen {
+      background: linear-gradient(135deg, #1E3E62 0%, #0D7C66 100%);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+    }
+    .auth-card {
+      background: white;
+      border-radius: 1.5rem;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.2);
+      width: 100%;
+      max-width: 500px;
+      padding: 2rem;
+    }
+    .auth-toggle {
+      cursor: pointer;
+      font-weight: 600;
+      color: #6c757d;
+      padding-bottom: 4px;
+      border-bottom: 2px solid transparent;
+      transition: 0.2s;
+    }
+    .auth-toggle.active {
+      color: var(--lms-primary);
+      border-bottom: 3px solid var(--lms-primary);
+    }
+    .dashboard-container {
+      display: none;
+      min-height: 100vh;
+    }
+    .sidebar {
+      width: var(--sidebar-width);
+      background: #1E293B;
+      color: #cbd5e1;
+      position: fixed;
+      top: 0; left: 0; bottom: 0;
+      overflow-y: auto;
+      box-shadow: 2px 0 12px rgba(0,0,0,0.08);
+      z-index: 1000;
+      display: flex;
+      flex-direction: column;
+      transition: transform 0.3s;
+    }
+    .sidebar .user-info {
+      padding: 1.8rem 1rem;
+      text-align: center;
+      background: rgba(255,255,255,0.05);
+    }
+    .sidebar .avatar {
+      width: 70px; height: 70px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 3px solid white;
+      margin-bottom: 0.8rem;
+    }
+    .sidebar .nav-link {
+      color: #cbd5e1;
+      padding: 0.75rem 1.2rem;
+      border-radius: 10px;
+      margin: 0.2rem 0.8rem;
+      display: flex;
+      align-items: center;
+      gap: 0.8rem;
+      font-size: 0.9rem;
+      transition: 0.2s;
+    }
+    .sidebar .nav-link i { width: 22px; text-align: center; font-size: 1.1rem; }
+    .sidebar .nav-link:hover, .sidebar .nav-link.active {
+      background: rgba(255,255,255,0.15);
+      color: white;
+    }
+    .footer-admin-email {
+      margin-top: auto;
+      padding: 1rem;
+      font-size: 0.8rem;
+      text-align: center;
+      color: #64748b;
+      border-top: 1px solid rgba(255,255,255,0.1);
+    }
+    .main-content {
+      margin-left: var(--sidebar-width);
+      padding: 2rem;
+      background: var(--lms-bg);
+      min-height: 100vh;
+    }
+    .section-tab { display: none; }
+    .section-tab.active { display: block; animation: fadeIn 0.3s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+    .lms-card {
+      background: white;
+      border-radius: 12px;
+      padding: 1.5rem;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+      border: none;
+      transition: 0.2s;
+    }
+    .lms-card:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(0,0,0,0.08); }
+    .dashboard-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 1.5rem;
+    }
+    .table-lms {
+      background: white;
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.04);
+    }
+    .table-lms thead { background: var(--lms-secondary); color: white; }
+    .btn-lms { background: var(--lms-primary); color: white; border: none; }
+    .btn-lms:hover { background: #0b6b59; }
+    .btn-accent { background: var(--lms-accent); color: white; }
+    .badge-role { font-size: 0.7rem; padding: 0.25rem 0.7rem; border-radius: 20px; }
+    @media (max-width: 768px) {
+      .sidebar { transform: translateX(-100%); }
+      .sidebar.show { transform: translateX(0); }
+      .main-content { margin-left: 0; }
+      .mobile-toggle {
+        display: inline-block !important;
+        position: fixed; top: 10px; left: 10px; z-index: 1100;
+        background: var(--lms-secondary); color: white; border: none; padding: 0.4rem 0.7rem; border-radius: 8px;
+      }
+    }
+    .mobile-toggle { display: none; }
+    .password-feedback { font-size: 0.85rem; margin-top: 4px; }
+  </style>
+</head>
+<body>
+  <div id="loadingOverlay">
+    <div class="spinner-lms"></div>
+    <p>Đang tải dữ liệu...</p>
+  </div>
+
+  <div id="authScreen">
+    <div class="auth-card">
+      <h3 class="text-center mb-3 fw-bold" id="authTitle">Đăng nhập</h3>
+      <div class="d-flex justify-content-center mb-4 gap-4">
+        <span id="showLogin" class="auth-toggle active">Đăng nhập</span>
+        <span id="showRegister" class="auth-toggle">Đăng ký</span>
+      </div>
+      <form id="loginForm">
+        <div class="mb-3"><input type="text" class="form-control" id="loginUsername" placeholder="Tên đăng nhập" required></div>
+        <div class="mb-3"><input type="password" class="form-control" id="loginPassword" placeholder="Mật khẩu" required></div>
+        <button type="submit" class="btn btn-lms w-100 py-2 fw-bold">Đăng nhập</button>
+      </form>
+      <form id="registerForm" style="display: none;">
+        <div class="mb-3"><input type="text" class="form-control" id="regUsername" placeholder="Tên đăng nhập" required></div>
+        <div class="mb-3">
+          <input type="password" class="form-control" id="regPassword" placeholder="Mật khẩu" required>
+          <div class="password-feedback text-danger" id="passwordFeedback"></div>
+        </div>
+        <div class="mb-3">
+          <select class="form-select" id="regRole" required>
+            <option value="student">Học sinh</option>
+            <option value="bcs">Ban Cán Sự (Lớp trưởng / Bí thư)</option>
+            <option value="superadmin">Admin Tổng (Giáo viên)</option>
+          </select>
+        </div>
+        <div class="mb-3" id="regCodeGroup" style="display: none;">
+          <input type="password" class="form-control" id="regCode" placeholder="Mã bảo mật">
+        </div>
+        <div class="mb-3" id="regClassGroup">
+          <select class="form-select" id="regClass" required></select>
+        </div>
+        <button type="submit" class="btn btn-success w-100 py-2 fw-bold">Đăng ký</button>
+      </form>
+      <div id="authMessage" class="mt-3 text-center"></div>
+    </div>
+  </div>
+
+  <div class="dashboard-container" id="dashboardContainer">
+    <button class="mobile-toggle" id="mobileSidebarToggle"><i class="fas fa-bars"></i></button>
+    <nav class="sidebar" id="sidebar">
+      <div class="user-info">
+        <img id="sidebarAvatar" class="avatar" src="https://ui-avatars.com/api/?name=User&background=0D7C66&color=fff&size=70" alt="avatar">
+        <h5 class="mt-2 mb-0 text-white" id="sidebarName">...</h5>
+        <small id="sidebarId" class="text-light"></small><br>
+        <small id="sidebarClass" class="text-light">...</small>
+        <span id="sidebarBadge" class="badge badge-role mt-2">...</span>
+      </div>
+      <ul class="nav flex-column mt-3" id="sidebarMenu"></ul>
+      <div class="footer-admin-email">
+        <i class="far fa-envelope me-1"></i> Email Admin: indexcvcn@gmail.com
+        <button class="btn btn-sm btn-outline-light mt-2 w-100" id="logoutBtnSidebar"><i class="fas fa-sign-out-alt"></i> Đăng xuất</button>
+      </div>
+    </nav>
+    <div class="main-content" id="mainContent"></div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.0.2/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    (() => {
+      // ========== JSONBIN CONFIG ==========
+      const JSONBIN_BIN_ID = '6a06fd47c0954111d828f3dc';
+      const JSONBIN_MASTER_KEY = '$2a$10$h00Sdht0FhW3gnOSYZqG6.ltRe291YUHVAzBYdrpbp6i4niLsE.ri';
+      const JSONBIN_URL = `https://api.jsonbin.io/v3/b/${JSONBIN_BIN_ID}`;
+
+      let currentUser = null;
+
+      // ========== GLOBAL CACHE ==========
+      window.cachedData = {
+        users: [],
+        attendance: [],
+        funds: {},
+        payments: [],
+        schedules: {},
+        materials: {},
+        grades: {},
+        authCodes: []
+      };
+
+      // ========== LOADING UI ==========
+      function showLoading(text = 'Đang tải dữ liệu...') {
+        const overlay = document.getElementById('loadingOverlay');
+        overlay.querySelector('p').textContent = text;
+        overlay.classList.add('show');
+      }
+      function hideLoading() {
+        document.getElementById('loadingOverlay').classList.remove('show');
+      }
+
+      // ========== JSONBIN API ==========
+      async function loadAllDataToCache() {
+        showLoading('Đang tải dữ liệu từ máy chủ...');
+        try {
+          const res = await fetch(JSONBIN_URL, {
+            method: 'GET',
+            headers: {
+              'X-Master-Key': JSONBIN_MASTER_KEY
+            }
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const json = await res.json();
+          // JSONBin V3 trả về object có field "record"
+          const record = json.record;
+          // Gán toàn bộ record vào cache
+          window.cachedData = {
+            users: record.users || [],
+            attendance: record.attendance || [],
+            funds: record.funds || {},
+            payments: record.payments || [],
+            schedules: record.schedules || {},
+            materials: record.materials || {},
+            grades: record.grades || {},
+            authCodes: record.authCodes || []
+          };
+          console.log('Đã load toàn bộ data vào cache');
+        } catch (err) {
+          console.error('Lỗi loadAllDataToCache:', err);
+          // Nếu lỗi, giữ nguyên cache cũ (hoặc khởi tạo rỗng)
+          window.cachedData = window.cachedData || {
+            users: [],
+            attendance: [],
+            funds: {},
+            payments: [],
+            schedules: {},
+            materials: {},
+            grades: {},
+            authCodes: []
+          };
+          throw err;
+        } finally {
+          hideLoading();
+        }
+      }
+
+      async function saveToCloud() {
+        try {
+          const res = await fetch(JSONBIN_URL, {
+            method: 'PUT',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Master-Key': JSONBIN_MASTER_KEY
+            },
+            body: JSON.stringify(window.cachedData)
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const json = await res.json();
+          console.log('Đã lưu toàn bộ data lên JSONBin');
+          return json;
+        } catch (err) {
+          console.error('Lỗi saveToCloud:', err);
+          throw err;
+        }
+      }
+
+      // ========== HELPERS ==========
+      function validatePassword(pw) {
+        return /^(?=.*[a-z])(?=.*[A-Z])(?=.*[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]).+$/.test(pw);
+      }
+      
+      function getUserList(excludeSuperadmin = true) {
+        const users = window.cachedData.users || [];
+        return excludeSuperadmin ? users.filter(u => u.username !== 'admin_tong') : users;
+      }
+      
+      function generateStudentId(userClass, role) {
+        const prefixMap = { student: 'HS', bcs: 'BCS', to_truong: 'TT', superadmin: 'ADMIN' };
+        const prefix = prefixMap[role] || 'HS';
+        const users = getUserList(true);
+        const samePrefix = users.filter(u => u.class === userClass && u.studentId?.startsWith(prefix));
+        let maxNum = 0;
+        samePrefix.forEach(u => {
+          const parts = (u.studentId || '').split('-');
+          if (parts.length === 3) {
+            const n = parseInt(parts[2]);
+            if (!isNaN(n) && n > maxNum) maxNum = n;
+          }
+        });
+        return `${prefix}-${userClass}-${(maxNum + 1).toString().padStart(3, '0')}`;
+      }
+      
+      function getAllClasses() {
+        return [...new Set(getUserList(true).map(u => u.class).filter(Boolean))].sort();
+      }
+      
+      function getClassOptionsHTML() {
+        let html = '';
+        html += '<optgroup label="Khối 10">';
+        for (let i = 1; i <= 10; i++) html += `<option value="10A${i}">10A${i}</option>`;
+        html += '</optgroup>';
+        html += '<optgroup label="Khối 11">';
+        for (let i = 1; i <= 10; i++) html += `<option value="11A${i}">11A${i}</option>`;
+        html += '</optgroup>';
+        html += '<optgroup label="Khối 12">';
+        html += '<option value="12A1">12A1</option><option value="12A2">12A2</option><option value="12A3">12A3</option><option value="12A4">12A4</option>';
+        for (let i = 1; i <= 6; i++) html += `<option value="12C${i}">12C${i}</option>`;
+        html += '</optgroup>';
+        return html;
+      }
+
+      // ========== AUTH (ASYNC) ==========
+      async function login(username, password) {
+        await loadAllDataToCache();
+        const user = window.cachedData.users.find(u => u.username === username);
+        if (!user) return { success: false, message: 'Tài khoản không tồn tại!' };
+        if (user.password !== password) return { success: false, message: 'Mật khẩu không chính xác!' };
+        return { success: true, user };
+      }
+
+      async function register(username, password, role, classSelected, code) {
+        await loadAllDataToCache();
+        const users = window.cachedData.users;
+        if (users.find(u => u.username === username)) return { success: false, message: 'Tên đăng nhập đã tồn tại!' };
+        if (!validatePassword(password)) return { success: false, message: 'Mật khẩu phải có ít nhất 1 chữ hoa, 1 chữ thường, 1 ký tự đặc biệt!' };
+        
+        if (role === 'bcs' || role === 'superadmin') {
+          if (!code) return { success: false, message: 'Vui lòng nhập mã bảo mật!' };
+          const codes = window.cachedData.authCodes;
+          const codeIndex = codes.findIndex(c => c.code === code && c.role === role);
+          if (codeIndex === -1) return { success: false, message: 'Mã bảo mật không hợp lệ!' };
+          codes.splice(codeIndex, 1);
+          window.cachedData.authCodes = codes;
+          // Không cần save riêng vì sẽ save toàn bộ sau khi thêm user
+        }
+        
+        if (role === 'superadmin') classSelected = '';
+        const newId = users.length ? Math.max(...users.map(u => Number(u.id) || 0)) + 1 : 2;
+        const newUser = {
+          id: String(newId), username, password, role,
+          class: classSelected,
+          fullname: '', gender: '', dob: '', phone: '', email: '', addressHome: '',
+          studentId: '', group: '', createdAt: Date.now()
+        };
+        users.push(newUser);
+        window.cachedData.users = users;
+        showLoading('Đang lưu...');
+        await saveToCloud();
+        hideLoading();
+        return { success: true, user: newUser };
+      }
+
+      // ========== UI ==========
+      async function showDashboard(user) {
+        currentUser = user;
+        sessionStorage.setItem('currentUser', JSON.stringify(user));
+        document.getElementById('authScreen').style.display = 'none';
+        document.getElementById('dashboardContainer').style.display = 'block';
+        updateSidebar(user);
+        buildSidebarMenu(user.role);
+        createTabContainers(user.role);
+        await switchTab(user.role === 'superadmin' ? 'adminClasses' : 'overview');
+        document.getElementById('mobileSidebarToggle').onclick = () => document.getElementById('sidebar').classList.toggle('show');
+        document.getElementById('logoutBtnSidebar').onclick = () => logout();
+      }
+
+      function updateSidebar(user) {
+        const avatarUrl = (user.role === 'superadmin')
+          ? `https://ui-avatars.com/api/?name=${encodeURIComponent(user.fullname||'Admin')}&background=1E3E62&color=fff&size=70`
+          : (user.gender === 'Nữ' ? `https://ui-avatars.com/api/?name=${encodeURIComponent(user.fullname||'User')}&background=e83e8c&color=fff&size=70` : `https://ui-avatars.com/api/?name=${encodeURIComponent(user.fullname||'User')}&background=0D7C66&color=fff&size=70`);
+        document.getElementById('sidebarAvatar').src = avatarUrl;
+        document.getElementById('sidebarName').textContent = user.fullname || user.username;
+        document.getElementById('sidebarId').textContent = user.studentId || '';
+        document.getElementById('sidebarClass').textContent = user.class || 'Toàn trường';
+        const badge = document.getElementById('sidebarBadge');
+        const roleText = { superadmin: 'Admin Tổng', bcs: 'Ban Cán Sự', to_truong: 'Tổ trưởng', student: 'Học sinh' };
+        badge.textContent = roleText[user.role] || 'Học sinh';
+        badge.className = `badge badge-role ${user.role === 'superadmin' ? 'bg-dark' : (user.role === 'student' ? 'bg-success' : 'bg-danger')}`;
+      }
+
+      function buildSidebarMenu(role) {
+        const menu = document.getElementById('sidebarMenu');
+        let items = [];
+        if (role === 'superadmin') {
+          items = [
+            { id:'adminClasses', icon:'fa-school', text:'Danh sách lớp' },
+            { id:'adminGrades', icon:'fa-file-excel', text:'Hồ sơ & Điểm số' },
+            { id:'adminLearning', icon:'fa-book', text:'Góc học tập' },
+            { id:'adminPermissions', icon:'fa-user-shield', text:'Phân quyền & Sinh mã' }
+          ];
+        } else if (role === 'bcs') {
+          items = [
+            { id:'overview', icon:'fa-chart-pie', text:'Tổng quan' },
+            { id:'profile', icon:'fa-id-card', text:'Hồ sơ cá nhân' },
+            { id:'attendance', icon:'fa-clipboard-check', text:'Điểm danh' },
+            { id:'fund', icon:'fa-money-bill-wave', text:'Quỹ lớp' },
+            { id:'teamPermission', icon:'fa-users', text:'Phân quyền Tổ' },
+            { id:'learning', icon:'fa-book-open', text:'Góc học tập' }
+          ];
+        } else {
+          items = [
+            { id:'overview', icon:'fa-chart-pie', text:'Tổng quan' },
+            { id:'profile', icon:'fa-id-card', text:'Hồ sơ cá nhân' },
+            { id:'attendance', icon:'fa-clipboard-check', text:'Điểm danh' },
+            { id:'fund', icon:'fa-money-bill-wave', text:'Quỹ lớp' },
+            { id:'learning', icon:'fa-book-open', text:'Góc học tập' }
+          ];
+        }
+        menu.innerHTML = items.map(i => `<a class="nav-link" data-tab="${i.id}" href="#"><i class="fas ${i.icon}"></i> <span>${i.text}</span></a>`).join('');
+        menu.querySelectorAll('.nav-link[data-tab]').forEach(link => {
+          link.addEventListener('click', (e) => { e.preventDefault(); switchTab(link.dataset.tab); });
+        });
+      }
+
+      function createTabContainers(role) {
+        const main = document.getElementById('mainContent');
+        main.innerHTML = '';
+        const tabIds = role === 'superadmin' ? ['adminClasses','adminGrades','adminLearning','adminPermissions']
+          : (role === 'bcs' ? ['overview','profile','attendance','fund','teamPermission','learning']
+          : ['overview','profile','attendance','fund','learning']);
+        tabIds.forEach(id => {
+          const div = document.createElement('div');
+          div.id = `tab-${id}`;
+          div.className = 'section-tab';
+          main.appendChild(div);
+        });
+      }
+
+      async function switchTab(tabId) {
+        showLoading('Đang tải dữ liệu...');
+        document.querySelectorAll('.section-tab').forEach(p => p.classList.remove('active'));
+        const pane = document.getElementById(`tab-${tabId}`);
+        if (pane) pane.classList.add('active');
+        document.querySelectorAll('#sidebarMenu .nav-link').forEach(l => l.classList.remove('active'));
+        const activeLink = document.querySelector(`#sidebarMenu .nav-link[data-tab="${tabId}"]`);
+        if (activeLink) activeLink.classList.add('active');
+        await renderTab(tabId);
+        hideLoading();
+      }
+
+      function logout() {
+        currentUser = null;
+        sessionStorage.removeItem('currentUser');
+        document.getElementById('authScreen').style.display = 'flex';
+        document.getElementById('dashboardContainer').style.display = 'none';
+        document.getElementById('sidebar').classList.remove('show');
+      }
+
+      // ========== RENDER TABS ==========
+      async function renderTab(tabId) {
+        const container = document.getElementById(`tab-${tabId}`);
+        if (!container) return;
+        switch(tabId) {
+          case 'overview': await renderOverview(container); break;
+          case 'profile': await renderProfile(container); break;
+          case 'attendance': await renderAttendance(container); break;
+          case 'fund': await renderFund(container); break;
+          case 'learning': await renderLearning(container); break;
+          case 'teamPermission': await renderTeamPermission(container); break;
+          case 'adminClasses': await renderAdminClasses(container); break;
+          case 'adminGrades': await renderAdminGrades(container); break;
+          case 'adminLearning': await renderAdminLearning(container); break;
+          case 'adminPermissions': await renderAdminPermissions(container); break;
+        }
+      }
+
+      // ==================== STUDENT / TO_TRUONG / BCS TABS ====================
+      async function renderOverview(container) {
+        let users = getUserList(true).filter(u => u.class === currentUser.class);
+        const classFund = window.cachedData.funds[currentUser.class] || { balance: 0 };
+        
+        let html = `<h4 class="fw-bold mb-4" style="color:var(--lms-secondary)">Tổng quan lớp ${currentUser.class}</h4>`;
+
+        // === MÁY QUÉT TÀI KHOẢN RÁC & HIỆN THÔNG BÁO (CHỈ BCS) ===
+        if (currentUser.role === 'bcs') {
+            const now = Date.now();
+            let hasDeleted = false;
+            
+            if(!window.cachedData.schedules[currentUser.class]) window.cachedData.schedules[currentUser.class] = {};
+            if(!window.cachedData.schedules[currentUser.class].sysNotifs) window.cachedData.schedules[currentUser.class].sysNotifs = [];
+
+            // Quét danh sách lớp
+            for (let i = window.cachedData.users.length - 1; i >= 0; i--) {
+                let u = window.cachedData.users[i];
+                if (u.class === currentUser.class && u.role !== 'superadmin' && (!u.studentId || u.studentId === '')) {
+                    if (!u.createdAt) u.createdAt = now;
+                    if (now - u.createdAt > 24 * 60 * 60 * 1000) { 
+                        window.cachedData.schedules[currentUser.class].sysNotifs.push(`Học sinh "${u.username}" đã bị xóa tài khoản do chưa điền thông tin sau 24h. Hãy nhắc bạn ấy đăng ký lại.`);
+                        window.cachedData.users.splice(i, 1);
+                        hasDeleted = true;
+                    }
+                }
+            }
+            if (hasDeleted) {
+                await saveToCloud();
+                users = getUserList(true).filter(u => u.class === currentUser.class); // Tải lại danh sách
+            }
+
+            // Hiển thị thông báo đỏ cho BCS
+            const notifs = window.cachedData.schedules[currentUser.class].sysNotifs;
+            if (notifs && notifs.length > 0) {
+                html += `<div class="alert alert-danger shadow-sm">
+                    <h6 class="fw-bold mb-2"><i class="fas fa-exclamation-triangle"></i> THÔNG BÁO HỆ THỐNG</h6>
+                    <ul class="mb-0 ps-3">${notifs.map((n, idx) => `<li class="mb-1">${n} <button class="btn btn-sm text-danger py-0 fw-bold clear-sys-notif" data-idx="${idx}">[Đã nhắc nhở - Ẩn]</button></li>`).join('')}</ul>
+                </div>`;
+            }
+        }
+        // === KẾT THÚC QUÉT ===
+
+        html += `<div class="dashboard-grid">
+            <div class="lms-card text-center"><i class="fas fa-users fa-2x" style="color:var(--lms-primary)"></i><h5 class="mt-2">Sĩ số</h5><p>${users.length}</p></div>
+            <div class="lms-card text-center"><i class="fas fa-coins fa-2x" style="color:var(--lms-accent)"></i><h5 class="mt-2">Quỹ lớp</h5><p>${Number(classFund.balance || 0).toLocaleString()}đ</p></div>
+          </div>
+          <div class="mt-4"><h5>Danh sách lớp</h5>
+            <div class="table-responsive table-lms"><table class="table"><thead><tr><th>STT</th><th>Họ tên</th><th>Giới tính</th><th>Mã ĐD</th></tr></thead>
+            <tbody>${users.map((u,i)=>`<tr><td>${i+1}</td><td>${u.fullname||u.username}</td><td>${u.gender||''}</td><td>${u.studentId||'<span class="badge bg-warning text-dark">Chưa cập nhật</span>'}</td></tr>`).join('')}</tbody></table></div>
+          </div>`;
+          
+        container.innerHTML = html;
+
+        // Xử lý khi BCS bấm nút "[Đã nhắc nhở - Ẩn]"
+        document.querySelectorAll('.clear-sys-notif').forEach(btn => btn.addEventListener('click', async (e) => {
+            const idx = e.target.dataset.idx;
+            window.cachedData.schedules[currentUser.class].sysNotifs.splice(idx, 1);
+            showLoading('Đang dọn dẹp thông báo...');
+            await saveToCloud();
+            hideLoading();
+            await renderOverview(container);
+        }));
+      }
+
+      async function renderProfile(container) {
+        // Gom danh sách file điểm nguyên bản (Toàn trường + Lớp hiện tại)
+        const globalGrades = Array.isArray(window.cachedData.grades['global']) ? window.cachedData.grades['global'] : [];
+        const classGrades = Array.isArray(window.cachedData.grades[currentUser.class]) ? window.cachedData.grades[currentUser.class] : [];
+        const allGradeFiles = [...globalGrades, ...classGrades]; 
+
+        const attendance = window.cachedData.attendance.filter(a => a.userId == currentUser.id).slice(-10);
+
+        let currentAvatar = currentUser.avatar || (currentUser.gender === 'Nữ' ? `https://ui-avatars.com/api/?name=${encodeURIComponent(currentUser.fullname||'User')}&background=e83e8c&color=fff&size=120` : `https://ui-avatars.com/api/?name=${encodeURIComponent(currentUser.fullname||'User')}&background=0D7C66&color=fff&size=120`);
+        if(currentUser.role === 'superadmin') currentAvatar = currentUser.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(currentUser.fullname||'Admin')}&background=1E3E62&color=fff&size=120`;
+
+        container.innerHTML = `
+          <h4 class="fw-bold mb-3" style="color:var(--lms-secondary)">👤 Hồ sơ cá nhân</h4>
+          <div class="row g-3">
+            <div class="col-12">
+              <div class="lms-card text-center mb-2 shadow-sm">
+                <div class="position-relative d-inline-block">
+                  <img src="${currentAvatar}" id="profileAvatarPreview" class="rounded-circle shadow-sm" style="width: 130px; height: 130px; object-fit: cover; border: 4px solid var(--lms-bg);">
+                </div>
+                <div class="mt-3">
+                  <label for="uploadAvatarInput" class="btn btn-sm btn-outline-primary fw-bold" style="cursor: pointer; border-radius: 20px; padding: 0.4rem 1rem;">
+                    <i class="fas fa-camera"></i> Đổi ảnh đại diện
+                  </label>
+                  <input type="file" id="uploadAvatarInput" accept="image/png, image/jpeg, image/jpg" class="d-none">
+                </div>
+              </div>
+            </div>
+
+            <div class="col-md-6"><div class="lms-card h-100 shadow-sm"><h5><i class="fas fa-info-circle text-primary"></i> Thông tin</h5>
+              <p><strong>Họ tên:</strong> ${currentUser.fullname||''}</p>
+              <p><strong>Mã ĐD:</strong> ${currentUser.studentId||''}</p>
+              <p><strong>Lớp:</strong> ${currentUser.class || 'Toàn trường'}</p>
+              <p><strong>Ngày sinh:</strong> ${currentUser.dob||''}</p>
+              <p><strong>Giới tính:</strong> ${currentUser.gender||''}</p>
+              <button class="btn btn-lms btn-sm mt-2" id="editProfileBtn"><i class="fas fa-edit"></i> Sửa thông tin</button>
+            </div></div>
+            <div class="col-md-6"><div class="lms-card h-100 shadow-sm"><h5><i class="fas fa-address-book text-success"></i> Liên lạc</h5>
+              <p><strong>SĐT:</strong> ${currentUser.phone||''}</p>
+              <p><strong>Email:</strong> ${currentUser.email||''}</p>
+              <p><strong>Nơi ở:</strong> ${currentUser.addressHome||''}</p>
+            </div></div>
+            
+            ${currentUser.role !== 'superadmin' ? `
+            <div class="col-md-6"><div class="lms-card h-100 shadow-sm"><h5><i class="fas fa-star text-warning"></i> File Điểm số & Xếp loại</h5>
+              <ul class="list-group list-group-flush mt-2">
+                ${allGradeFiles.length > 0 
+                  ? allGradeFiles.map(g => `
+                    <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                      <span class="text-truncate" style="max-width: 70%; font-weight: 500;"><i class="far fa-file-alt text-success"></i> ${g.fileName}</span>
+                      <a href="${g.fileData}" download="${g.fileName}" class="btn btn-sm btn-primary shadow-sm fw-bold"><i class="fas fa-download"></i> Tải về máy</a>
+                    </li>`).join('') 
+                  : '<li class="list-group-item px-0 text-muted fst-italic">Giáo viên chưa tải file điểm nào lên</li>'}
+              </ul>
+            </div></div>
+            <div class="col-md-6"><div class="lms-card h-100 shadow-sm"><h5><i class="fas fa-history text-secondary"></i> Điểm danh gần đây</h5>
+              <ul class="list-unstyled mb-0">${attendance.length ? attendance.map(a=>`<li class="mb-1"><i class="fas fa-calendar-day text-secondary"></i> ${a.date}: <span class="badge ${a.status==='present'?'bg-success':(a.status==='late'?'bg-warning':'bg-danger')}">${a.status}</span> ${a.reason?`(${a.reason})`:''}</li>`).join('') : '<i class="text-muted">Chưa có dữ liệu</i>'}</ul>
+            </div></div>` : ''}
+          </div>`;
+
+        document.getElementById('editProfileBtn')?.addEventListener('click', openEditProfileModal);
+
+        document.getElementById('uploadAvatarInput')?.addEventListener('change', function(e) {
+          const file = e.target.files[0];
+          if(!file) return;
+          if(file.size > 5 * 1024 * 1024) return alert('Vui lòng chọn ảnh nhỏ hơn 5MB!');
+          const reader = new FileReader();
+          reader.onload = function(event) {
+            const img = new Image();
+            img.onload = async function() {
+              const canvas = document.createElement('canvas'); const MAX_SIZE = 250;
+              let width = img.width; let height = img.height;
+              if (width > height) { if (width > MAX_SIZE) { height *= MAX_SIZE / width; width = MAX_SIZE; } } 
+              else { if (height > MAX_SIZE) { width *= MAX_SIZE / height; height = MAX_SIZE; } }
+              canvas.width = width; canvas.height = height;
+              const ctx = canvas.getContext('2d'); ctx.drawImage(img, 0, 0, width, height);
+              const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+              const users = window.cachedData.users; const idx = users.findIndex(u => u.id == currentUser.id);
+              if(idx !== -1) {
+                users[idx].avatar = dataUrl; window.cachedData.users = users;
+                currentUser = users[idx]; sessionStorage.setItem('currentUser', JSON.stringify(currentUser));
+                document.getElementById('profileAvatarPreview').src = dataUrl; updateSidebar(currentUser); 
+                showLoading('Đang cập nhật ảnh...'); await saveToCloud(); hideLoading();
+              }
+            };
+            img.src = event.target.result;
+          };
+          reader.readAsDataURL(file);
+        });
+      }
+
+      function openEditProfileModal() {
+        const user = currentUser;
+        const modal = document.createElement('div'); modal.className = 'modal fade'; modal.id = 'editProfileModal'; modal.tabIndex = -1;
+        modal.innerHTML = `
+          <div class="modal-dialog"><div class="modal-content"><div class="modal-header"><h5>Sửa hồ sơ</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+          <div class="modal-body">
+            <input class="form-control mb-2" id="edFullname" value="${user.fullname||''}" placeholder="Họ tên">
+            <input class="form-control mb-2" id="edDob" type="date" value="${user.dob||''}">
+            <select class="form-select mb-2" id="edGender"><option value="Nam" ${user.gender==='Nam'?'selected':''}>Nam</option><option value="Nữ" ${user.gender==='Nữ'?'selected':''}>Nữ</option></select>
+            <input class="form-control mb-2" id="edPhone" value="${user.phone||''}" placeholder="SĐT">
+            <input class="form-control mb-2" id="edEmail" value="${user.email||''}" placeholder="Email">
+            <input class="form-control" id="edAddressHome" value="${user.addressHome||''}" placeholder="Địa chỉ nơi ở">
+          </div>
+          <div class="modal-footer"><button class="btn btn-lms" id="saveProfileBtn">Lưu</button></div></div></div>`;
+        document.body.appendChild(modal);
+        const bsModal = new bootstrap.Modal(modal); bsModal.show();
+        document.getElementById('saveProfileBtn').onclick = async () => {
+          const users = window.cachedData.users;
+          const idx = users.findIndex(u => u.id == currentUser.id);
+          if(idx !== -1) {
+            users[idx].fullname = document.getElementById('edFullname').value;
+            users[idx].dob = document.getElementById('edDob').value;
+            users[idx].gender = document.getElementById('edGender').value;
+            users[idx].phone = document.getElementById('edPhone').value;
+            users[idx].email = document.getElementById('edEmail').value;
+            users[idx].addressHome = document.getElementById('edAddressHome').value;
+            window.cachedData.users = users;
+            showLoading('Đang lưu...');
+            await saveToCloud();
+            currentUser = users[idx];
+            sessionStorage.setItem('currentUser', JSON.stringify(currentUser));
+            updateSidebar(currentUser);
+            hideLoading();
+            bsModal.hide();
+            await renderProfile(document.getElementById('tab-profile'));
+          }
+        };
+        modal.addEventListener('hidden.bs.modal', () => modal.remove());
+      }
+
+      // Attendance
+      async function renderAttendance(container) {
+        const today = new Date().toISOString().slice(0,10);
+        const allAtt = window.cachedData.attendance;
+        const myAtt = allAtt.find(a => a.userId == currentUser.id && a.date === today);
+        const classUsers = getUserList(true).filter(u => u.class === currentUser.class);
+        
+        let html = `<h4 class="fw-bold" style="color:var(--lms-secondary)">Điểm danh ${today}</h4>`;
+        
+        // 1. FORM TỰ ĐIỂM DANH (Ai cũng phải làm, kể cả BCS và Tổ trưởng)
+        html += `<div class="lms-card mb-4"><h5>Tự điểm danh cá nhân</h5>`;
+        if (myAtt) {
+          const statusText = myAtt.status === 'present' ? 'Có mặt' : (myAtt.status === 'late' ? 'Đi trễ' : 'Vắng');
+          html += `<p>Bạn đã điểm danh: <strong class="text-primary">${statusText}</strong> ${myAtt.reason ? '- '+myAtt.reason : ''} (${myAtt.time||''})</p>`;
+        } else {
+          html += `<form id="attForm" class="row g-2">
+            <div class="col-md-3"><select class="form-select" id="attStatus"><option value="present">Có mặt</option><option value="late">Đi trễ</option><option value="absent">Vắng</option></select></div>
+            <div class="col-md-7"><input class="form-control" id="attReason" placeholder="Lý do (nếu đi trễ/vắng)"></div>
+            <div class="col-md-2"><button class="btn btn-lms w-100">Gửi</button></div>
+          </form>`;
+        }
+        html += `</div>`;
+
+        // 2. BẢNG QUẢN LÝ (Chỉ BCS hoặc Tổ trưởng mới thấy)
+        if (currentUser.role === 'to_truong') {
+          const teamMembers = classUsers.filter(u => u.group === currentUser.group);
+          html += `<h5>Kiểm tra Tổ ${currentUser.group || ''}</h5>
+            <div class="table-responsive table-lms"><table class="table"><thead><tr><th>Học sinh</th><th>Trạng thái</th><th>Lý do</th><th>Sửa</th></tr></thead>
+            <tbody>${teamMembers.map(u => { 
+              const a = allAtt.find(att => att.date === today && att.userId == u.id);
+              if (a) return `<tr><td>${u.fullname||u.username}</td><td><span class="badge ${a.status==='present'?'bg-success':(a.status==='late'?'bg-warning':'bg-danger')}">${a.status}</span></td><td>${a.reason||''}</td><td><button class="btn btn-sm btn-warning edit-att-btn" data-uid="${u.id}" data-status="${a.status}" data-reason="${a.reason||''}">Sửa</button></td></tr>`; 
+              else return `<tr><td>${u.fullname||u.username}</td><td colspan="2" class="text-muted">Chưa điểm danh</td><td><button class="btn btn-sm btn-outline-primary edit-att-btn" data-uid="${u.id}" data-status="present" data-reason="">Cập nhật</button></td></tr>`;
+            }).join('')}</tbody></table></div>
+            <p class="mt-2 text-muted small">* Tổ trưởng kiểm tra và nhắc nhở các bạn tự điểm danh. Chỉ BCS mới có quyền chốt danh sách lớp.</p>`;
+          
+        } else if (currentUser.role === 'bcs') {
+          html += `<h5>Quản lý danh sách lớp</h5>
+            <div class="table-responsive table-lms"><table class="table"><thead><tr><th>Học sinh</th><th>Trạng thái</th><th>Lý do</th><th>Sửa</th></tr></thead>
+            <tbody>${classUsers.map(u => { 
+              const a = allAtt.find(att => att.date === today && att.userId == u.id);
+              if (a) return `<tr><td>${u.fullname||u.username}</td><td><span class="badge ${a.status==='present'?'bg-success':(a.status==='late'?'bg-warning':'bg-danger')}">${a.status}</span></td><td>${a.reason||''}</td><td><button class="btn btn-sm btn-warning edit-att-btn" data-uid="${u.id}" data-status="${a.status}" data-reason="${a.reason||''}">Sửa</button></td></tr>`;
+              else return `<tr><td>${u.fullname||u.username}</td><td colspan="2" class="text-muted">Chưa điểm danh</td><td><button class="btn btn-sm btn-outline-primary edit-att-btn" data-uid="${u.id}" data-status="present" data-reason="">Cập nhật</button></td></tr>`;
+            }).join('')}</tbody></table></div>
+            <button class="btn btn-danger mt-3 fw-bold w-100" id="finalizeClassAtt"><i class="fas fa-lock"></i> Chốt danh sách vắng</button>`;
+        }
+        
+        container.innerHTML = html;
+
+        // XỬ LÝ NÚT GỬI (TỰ ĐIỂM DANH)
+        if (!myAtt) {
+          document.getElementById('attForm')?.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const status = document.getElementById('attStatus').value;
+            const reason = document.getElementById('attReason').value;
+            const now = new Date(); const time = `${now.getHours().toString().padStart(2,'0')}:${now.getMinutes().toString().padStart(2,'0')}`;
+            window.cachedData.attendance.push({ userId: String(currentUser.id), date: today, status, reason, time });
+            showLoading('Đang lưu điểm danh cá nhân...');
+            await saveToCloud();
+            hideLoading();
+            await renderAttendance(container);
+          });
+        }
+
+        // XỬ LÝ NÚT SỬA & CHỐT (Dành cho BCS / Tổ trưởng)
+        if (currentUser.role === 'to_truong' || currentUser.role === 'bcs') {
+          document.querySelectorAll('.edit-att-btn').forEach(btn => btn.addEventListener('click', () => {
+            showEditAttModal(btn.dataset.uid, btn.dataset.status, btn.dataset.reason, today, container);
+          }));
+
+          document.getElementById('finalizeClassAtt')?.addEventListener('click', async () => {
+            if(confirm('Bạn có chắc chắn muốn CHỐT DANH SÁCH?\nHọc sinh chưa điểm danh sẽ tự động bị đánh dấu VẮNG KHÔNG PHÉP!')) {
+                await finalizeAttendance(classUsers, today, container);
+            }
+          });
+        }
+      }
+      
+      async function finalizeAttendance(members, today, container) {
+        const atts = window.cachedData.attendance;
+        const presentIds = atts.filter(a => a.date === today && members.some(u => u.id == a.userId)).map(a => a.userId);
+        members.forEach(u => {
+          if (!presentIds.includes(String(u.id))) {
+            atts.push({ userId: String(u.id), date: today, status: 'absent', reason: 'Vắng không phép', time: new Date().toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'}) });
+          }
+        });
+        window.cachedData.attendance = atts;
+        showLoading('Đang chốt danh sách...');
+        await saveToCloud();
+        hideLoading();
+        await renderAttendance(container);
+      }
+
+      function showEditAttModal(userId, status, reason, date, container) {
+        const modal = document.createElement('div'); modal.className = 'modal fade'; modal.id = 'editAttModal'; modal.tabIndex = -1;
+        modal.innerHTML = `<div class="modal-dialog"><div class="modal-content"><div class="modal-header"><h5>Sửa điểm danh</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body"><select class="form-select mb-2" id="editStatus"><option value="present" ${status==='present'?'selected':''}>Có mặt</option><option value="late" ${status==='late'?'selected':''}>Đi trễ</option><option value="absent" ${status==='absent'?'selected':''}>Vắng</option></select><input class="form-control" id="editReason" value="${reason||''}"></div><div class="modal-footer"><button class="btn btn-lms" id="saveEditAtt">Lưu</button></div></div></div>`;
+        document.body.appendChild(modal);
+        const bsModal = new bootstrap.Modal(modal); bsModal.show();
+        document.getElementById('saveEditAtt').onclick = async () => {
+          const atts = window.cachedData.attendance;
+          const idx = atts.findIndex(a => a.userId == userId && a.date === date);
+          if (idx !== -1) { atts[idx].status = document.getElementById('editStatus').value; atts[idx].reason = document.getElementById('editReason').value; }
+          window.cachedData.attendance = atts;
+          showLoading('Đang lưu...');
+          await saveToCloud();
+          hideLoading();
+          bsModal.hide();
+          await renderAttendance(container);
+        };
+        modal.addEventListener('hidden.bs.modal', () => modal.remove());
+      }
+
+      // Fund
+      async function renderFund(container) {
+        const classFund = window.cachedData.funds[currentUser.class] || { balance:0, bankAccount:'', bankName:'', holder:'', notifications:[] };
+        const payments = window.cachedData.payments.filter(p => getUserList(true).find(u=>u.id==p.userId)?.class === currentUser.class);
+        let html = `<h4 class="fw-bold" style="color:var(--lms-secondary)">Quỹ lớp</h4>`;
+        
+        if (classFund.notifications?.length) html += `<div class="alert alert-warning"><strong>Thông báo nộp tiền:</strong> ${classFund.notifications[classFund.notifications.length-1].content}</div>`;
+        
+        html += `<div class="lms-card mb-3"><h5>Tài khoản ngân hàng</h5><p>STK: ${classFund.bankAccount||'Chưa cài đặt'} - ${classFund.bankName||''} - Chủ TK: ${classFund.holder||''}</p><p>Số dư: <strong class="text-danger" style="font-size: 1.2rem;">${Number(classFund.balance||0).toLocaleString()}đ</strong></p></div>`;
+        
+        if (currentUser.role === 'student' || currentUser.role === 'to_truong') {
+          html += `<h5>Nộp minh chứng</h5><form id="payForm"><input type="file" class="form-control mb-2" id="billFile"><button class="btn btn-lms">Gửi</button></form><h5 class="mt-3">Lịch sử nộp</h5><ul class="list-group">${payments.filter(p=>p.userId==currentUser.id).map(p=>`<li class="list-group-item"><i class="far fa-file-image"></i> ${p.imageName} - ${p.status==='approved'?'✅ Đã duyệt':'⏳ Chờ'}</li>`).join('')}</ul>`;
+        } else if (currentUser.role === 'bcs') {
+          html += `<h5>Cài đặt & Chỉnh sửa quỹ</h5>
+          <div class="row g-2 mb-2">
+            <div class="col-md-4"><input class="form-control" id="bankAccount" value="${classFund.bankAccount||''}" placeholder="STK"></div>
+            <div class="col-md-4"><input class="form-control" id="bankName" value="${classFund.bankName||''}" placeholder="Ngân hàng"></div>
+            <div class="col-md-4"><input class="form-control" id="holder" value="${classFund.holder||''}" placeholder="Chủ TK"></div>
+          </div>
+          <div class="row g-2 mb-4">
+            <div class="col-md-4">
+              <label class="form-label fw-bold text-danger small">Cập nhật số dư thực tế (VNĐ)</label>
+              <input type="number" class="form-control border-danger" id="fundBalance" value="${classFund.balance||0}" placeholder="Nhập số tiền...">
+            </div>
+            <div class="col-md-8">
+              <label class="form-label fw-bold small">Nội dung thông báo mới</label>
+              <div class="input-group">
+                <input class="form-control" id="notifContent" placeholder="Ghi chú đóng tiền...">
+                <button class="btn btn-accent" id="saveFundSettings">Lưu thay đổi</button>
+              </div>
+            </div>
+          </div>
+          <h5>Duyệt bill</h5><table class="table table-lms"><thead><tr><th>HS</th><th>File</th><th>Trạng thái</th><th>Duyệt</th></tr></thead><tbody>${payments.map(p=>{const u=getUserList(true).find(u=>u.id==p.userId);return`<tr><td>${u?.fullname||''}</td><td><i class="far fa-file-image"></i> ${p.imageName}</td><td>${p.status}</td><td>${p.status==='pending'?`<button class="btn btn-sm btn-success approve-btn" data-pid="${p.id}">Duyệt</button>`:'Đã duyệt'}</td></tr>`}).join('')}</tbody></table>`;
+        }
+        
+        container.innerHTML = html;
+        
+        if (currentUser.role === 'student' || currentUser.role === 'to_truong') {
+          document.getElementById('payForm')?.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const file = document.getElementById('billFile').files[0];
+            if(!file) return;
+            window.cachedData.payments.push({ id: String(Date.now()), userId: String(currentUser.id), imageName: file.name, status: 'pending', date: new Date().toISOString() });
+            showLoading('Đang tải lên...');
+            await saveToCloud();
+            hideLoading();
+            await renderFund(container);
+          });
+        } else if (currentUser.role === 'bcs') {
+          document.getElementById('saveFundSettings')?.addEventListener('click', async () => {
+            const funds = { ...window.cachedData.funds };
+            if(!funds[currentUser.class]) funds[currentUser.class] = { balance:0, bankAccount:'', bankName:'', holder:'', notifications:[] };
+            
+            funds[currentUser.class].bankAccount = document.getElementById('bankAccount').value;
+            funds[currentUser.class].bankName = document.getElementById('bankName').value;
+            funds[currentUser.class].holder = document.getElementById('holder').value;
+            
+            // ĐÂY LÀ ĐOẠN LẤY SỐ TIỀN TỪ Ô INPUT LƯU LÊN MẠNG
+            funds[currentUser.class].balance = parseInt(document.getElementById('fundBalance').value) || 0;
+
+            const notif = document.getElementById('notifContent').value.trim();
+            if(notif) funds[currentUser.class].notifications = [...(funds[currentUser.class].notifications||[]), { content: notif, date: new Date().toISOString() }];
+            
+            window.cachedData.funds = funds;
+            showLoading('Đang lưu...');
+            await saveToCloud();
+            hideLoading();
+            await renderFund(container);
+          });
+          
+          document.querySelectorAll('.approve-btn').forEach(btn => btn.addEventListener('click', async () => {
+            const pid = btn.dataset.pid;
+            const payments = window.cachedData.payments;
+            const idx = payments.findIndex(p => p.id == pid);
+            if(idx !== -1) {
+              const modal = document.createElement('div'); modal.className = 'modal fade'; modal.id = 'approveModal'; modal.tabIndex = -1;
+              modal.innerHTML = `<div class="modal-dialog"><div class="modal-content"><div class="modal-header"><h5>Nhập số tiền đã nộp</h5></div><div class="modal-body"><input type="number" class="form-control" id="approveAmount" placeholder="Ví dụ: 50000"></div><div class="modal-footer"><button class="btn btn-lms" id="confirmApprove">Xác nhận</button></div></div></div>`;
+              document.body.appendChild(modal);
+              const bsModal = new bootstrap.Modal(modal); bsModal.show();
+              document.getElementById('confirmApprove').onclick = async () => {
+                const amount = parseInt(document.getElementById('approveAmount').value) || 0;
+                payments[idx].status = 'approved';
+                const funds = { ...window.cachedData.funds };
+                if(!funds[currentUser.class]) funds[currentUser.class] = { balance:0 };
+                funds[currentUser.class].balance = (Number(funds[currentUser.class].balance)||0) + amount;
+                window.cachedData.payments = payments;
+                window.cachedData.funds = funds;
+                showLoading('Đang duyệt...');
+                await saveToCloud();
+                hideLoading();
+                bsModal.hide();
+                await renderFund(container);
+              };
+              modal.addEventListener('hidden.bs.modal', () => modal.remove());
+            }
+          }));
+        }
+      }
+
+      // Learning (Student/To_truong/BCS)
+      async function renderLearning(container) {
+        const classData = window.cachedData.schedules[currentUser.class] || { timetable: null, cleaning: [] };
+        const materials = window.cachedData.materials[currentUser.class] || [];
+        container.innerHTML = `
+          <h4 class="fw-bold" style="color:var(--lms-secondary)">Góc học tập</h4>
+          <div class="row g-3">
+            <div class="col-md-6"><div class="lms-card"><h5>🗓 Thời khóa biểu</h5>${classData.timetable ? `<p><i class="far fa-file-excel"></i> ${classData.timetable}</p>` : 'Chưa có TKB'}</div></div>
+            <div class="col-md-6"><div class="lms-card"><h5>🧹 Lịch trực nhật</h5><ul class="list-group">${(classData.cleaning||[]).map(c=>`<li class="list-group-item">${c}</li>`).join('')}</ul>
+            ${currentUser.role === 'bcs' ? `<input class="form-control mb-1" id="newCleaning" placeholder="Thêm lịch"><button class="btn btn-lms btn-sm" id="addCleaning">+</button>` : ''}
+            </div></div>
+          </div>
+          <div class="mt-4"><h5>Tài liệu</h5><ul class="list-group">${materials.map(m=>`<li class="list-group-item"><i class="far fa-file-alt"></i> ${m.name} (${m.fileName})</li>`).join('')}</ul>
+          ${currentUser.role === 'bcs' ? `<div class="mt-2"><input class="form-control mb-1" id="matName" placeholder="Tên tài liệu"><input type="file" class="form-control mb-1" id="matFile"><button class="btn btn-lms btn-sm" id="addMaterial">Thêm</button></div>` : ''}
+          </div>`;
+        document.getElementById('addCleaning')?.addEventListener('click', async () => {
+          const val = document.getElementById('newCleaning').value.trim();
+          if(!val) return;
+          const allSched = { ...window.cachedData.schedules };
+          if(!allSched[currentUser.class]) allSched[currentUser.class] = { cleaning: [] };
+          allSched[currentUser.class].cleaning = [...(allSched[currentUser.class].cleaning||[]), val];
+          window.cachedData.schedules = allSched;
+          showLoading('Đang lưu...');
+          await saveToCloud();
+          hideLoading();
+          await renderLearning(container);
+        });
+        document.getElementById('addMaterial')?.addEventListener('click', async () => {
+          const name = document.getElementById('matName').value.trim();
+          const file = document.getElementById('matFile').files[0];
+          if(!name || !file) return;
+          const allMat = { ...window.cachedData.materials };
+          if(!allMat[currentUser.class]) allMat[currentUser.class] = [];
+          allMat[currentUser.class] = [...allMat[currentUser.class], { name, fileName: file.name }];
+          window.cachedData.materials = allMat;
+          showLoading('Đang tải lên...');
+          await saveToCloud();
+          hideLoading();
+          await renderLearning(container);
+        });
+      }
+
+      // Team Permission (BCS only)
+      // Team Permission (BCS only)
+      async function renderTeamPermission(container) {
+        const users = getUserList(true).filter(u => u.class === currentUser.class);
+
+        // Lọc học sinh vào 4 tổ
+        const teams = { '1': [], '2': [], '3': [], '4': [] };
+        users.forEach(u => {
+          if (['1', '2', '3', '4'].includes(u.group)) {
+            teams[u.group].push(u);
+          }
+        });
+
+        // ==========================================
+        // KHU VỰC 1: SƠ ĐỒ LỚP (4 TỔ)
+        // ==========================================
+        let html = `<h4 class="fw-bold mb-4" style="color:var(--lms-secondary)">Sơ đồ các Tổ</h4>
+        <div class="row g-3 mb-5">`;
+
+        for (let i = 1; i <= 4; i++) {
+          const teamMembers = teams[i.toString()];
+          const leader = teamMembers.find(u => u.role === 'to_truong');
+          // Thành viên bao gồm cả học sinh thường và BCS
+          const members = teamMembers.filter(u => u.role !== 'to_truong');
+
+          html += `
+          <div class="col-md-6">
+            <div class="lms-card h-100 shadow-sm" style="border-top: 4px solid var(--lms-primary);">
+              <h5 class="fw-bold text-center mb-0" style="color: var(--lms-primary);">TỔ ${i}</h5>
+              <hr class="mt-2 mb-2">
+              <p class="mb-1" style="font-size: 0.95rem;"><strong><i class="fas fa-star text-warning"></i> Tổ trưởng:</strong> <span class="text-danger fw-bold">${leader ? (leader.fullname || leader.username) : '<i>Chưa có</i>'}</span></p>
+              <p class="mb-1" style="font-size: 0.95rem;"><strong><i class="fas fa-user text-secondary"></i> Thành viên:</strong></p>
+              <ul class="list-unstyled ps-4 mb-0" style="line-height: 1.6; font-size: 0.9rem;">
+                ${members.length > 0 ? members.map(m => `<li>• ${m.fullname || m.username} ${m.role === 'bcs' ? '<span class="badge bg-danger ms-1" style="font-size:0.6rem">BCS</span>' : ''}</li>`).join('') : '<li class="text-muted"><i>Chưa có thành viên</i></li>'}
+              </ul>
+            </div>
+          </div>`;
+        }
+        html += `</div>`;
+
+        // ==========================================
+        // KHU VỰC 2: BẢNG GÁN THÀNH VIÊN VÀO TỔ
+        // ==========================================
+        html += `<h4 class="fw-bold mb-3" style="color:var(--lms-secondary)">Bảng phân bổ thành viên (Gồm cả BCS)</h4>
+        <div class="table-responsive table-lms">
+          <table class="table align-middle">
+            <thead class="table-dark">
+              <tr>
+                <th>Họ tên</th>
+                <th>Mã ĐD</th>
+                <th>Vai trò hiện tại</th>
+                <th>Chọn Tổ</th>
+                <th>Thao tác gán</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${users.map(u => {
+                const isBcs = u.role === 'bcs';
+                return `
+                <tr>
+                  <td class="fw-bold">${u.fullname || u.username}</td>
+                  <td>${u.studentId || ''}</td>
+                  <td><span class="badge ${u.role === 'to_truong' ? 'bg-warning text-dark' : (isBcs ? 'bg-danger' : 'bg-secondary')}">${u.role === 'student' ? 'Học sinh' : (u.role === 'to_truong' ? 'Tổ trưởng' : 'BCS')}</span></td>
+                  <td>
+                    <select class="form-select form-select-sm team-select" data-uid="${u.id}" style="width: 130px;">
+                      <option value="">- Chưa vô tổ -</option>
+                      <option value="1" ${u.group==='1'?'selected':''}>Tổ 1</option>
+                      <option value="2" ${u.group==='2'?'selected':''}>Tổ 2</option>
+                      <option value="3" ${u.group==='3'?'selected':''}>Tổ 3</option>
+                      <option value="4" ${u.group==='4'?'selected':''}>Tổ 4</option>
+                    </select>
+                  </td>
+                  <td>
+                    <div class="d-flex gap-1">
+                      <button class="btn btn-sm btn-outline-success assign-btn" data-uid="${u.id}" data-role="${isBcs ? 'bcs' : 'student'}" title="Gán vào tổ">
+                        <i class="fas fa-check"></i> ${isBcs ? 'Lưu Tổ' : 'Gán TV'}
+                      </button>
+                      ${!isBcs ? `<button class="btn btn-sm btn-outline-danger assign-btn" data-uid="${u.id}" data-role="to_truong" title="Làm Tổ trưởng"><i class="fas fa-star"></i> Gán TT</button>` : ''}
+                    </div>
+                  </td>
+                </tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>`;
+
+        container.innerHTML = html;
+
+        // ==========================================
+        // XỬ LÝ SỰ KIỆN KHI BẤM NÚT GÁN
+        // ==========================================
+        document.querySelectorAll('.assign-btn').forEach(btn => btn.addEventListener('click', async function() {
+          const uid = this.dataset.uid;
+          const newRole = this.dataset.role; 
+          const select = document.querySelector(`.team-select[data-uid="${uid}"]`);
+          const group = select.value;
+
+          const allUsers = window.cachedData.users;
+          const idx = allUsers.findIndex(u => u.id == uid);
+          
+          if(idx !== -1) {
+            // Nếu gán làm Tổ Trưởng -> Giáng chức Tổ trưởng cũ
+            if (newRole === 'to_truong' && group !== '') {
+              allUsers.forEach((u, i) => {
+                if (u.class === allUsers[idx].class && u.group === group && u.role === 'to_truong' && u.id != uid) {
+                  allUsers[i].role = 'student';
+                  if (allUsers[i].studentId) allUsers[i].studentId = allUsers[i].studentId.replace('TT-', 'HS-');
+                }
+              });
+            }
+
+            // Cập nhật
+            allUsers[idx].role = newRole;
+            allUsers[idx].group = group;
+            
+            // Cập nhật prefix Mã ĐD (chỉ cho HS và TT, giữ nguyên BCS)
+            if (newRole !== 'bcs' && allUsers[idx].studentId) {
+              const prefix = newRole === 'to_truong' ? 'TT' : 'HS';
+              allUsers[idx].studentId = allUsers[idx].studentId.replace(/^(HS|TT|BCS)-/, prefix + '-');
+            }
+
+            window.cachedData.users = allUsers;
+            showLoading('Đang cập nhật tổ...');
+            await saveToCloud();
+            hideLoading();
+            await renderTeamPermission(container);
+          }
+        }));
+      }
+
+      // ==================== SUPERADMIN TABS ====================
+      async function renderAdminClasses(container) {
+        container.innerHTML = `<h4 class="fw-bold" style="color:var(--lms-secondary)">Danh sách lớp</h4>
+          <div class="d-flex gap-2 mb-4 align-items-center flex-wrap">
+              <select class="form-select border-primary shadow-sm" id="adminClassSelect" style="max-width: 200px; font-weight: 500;">
+                <option value="" disabled selected>-- Chọn lớp --</option>
+                ${getClassOptionsHTML()}
+              </select>
+              <button class="btn btn-accent d-none shadow-sm fw-bold" id="autoFixIdsBtn" title="Cấp mã ĐD cho những bạn còn thiếu"><i class="fas fa-magic"></i> Tự động cấp mã ĐD</button>
+              <button class="btn btn-success d-none shadow-sm fw-bold" id="promoteClassBtn" title="Chuyển toàn bộ học sinh sang khối/lớp mới"><i class="fas fa-level-up-alt"></i> Lên lớp / Chuyển lớp</button>
+          </div>
+          
+          <div id="adminClassTable">
+            <div class="text-center py-5 mt-2" style="background: white; border-radius: 12px; border: 2px dashed #cbd5e1;">
+              <i class="fas fa-users-cog fa-4x mb-3" style="color: #94a3b8;"></i>
+              <h5 class="fw-bold text-secondary">Chưa chọn lớp học</h5>
+              <p class="text-muted mb-0">Vui lòng chọn một lớp từ menu thả xuống ở trên để xem và quản lý danh sách học sinh.</p>
+            </div>
+          </div>`;
+
+        document.getElementById('adminClassSelect').addEventListener('change', function() {
+          const cls = this.value;
+          const users = getUserList(true).filter(u => u.class === cls);
+          
+          // Nút Đũa thần
+          const hasMissingId = users.some(u => !u.studentId || u.studentId === '');
+          const autoFixBtn = document.getElementById('autoFixIdsBtn');
+          if(hasMissingId) autoFixBtn.classList.remove('d-none');
+          else autoFixBtn.classList.add('d-none');
+
+          // Nút Lên lớp
+          const promoteBtn = document.getElementById('promoteClassBtn');
+          if(users.length > 0) promoteBtn.classList.remove('d-none');
+          else promoteBtn.classList.add('d-none');
+
+          // Đổ dữ liệu ra bảng HOẶC hiện thông báo Lớp trống
+          if (users.length > 0) {
+              document.getElementById('adminClassTable').innerHTML = `
+                <div class="table-responsive table-lms shadow-sm">
+                  <table class="table align-middle mb-0">
+                    <thead class="table-dark"><tr><th>Họ tên</th><th>Mã ĐD</th><th>Giới tính</th><th>Thao tác</th></tr></thead>
+                  <tbody>${users.map(u=>`<tr>
+                    <td class="fw-bold">${u.fullname || u.username}</td>
+                    <td>${u.studentId ? `<span class="badge bg-success" style="font-size:0.85rem">${u.studentId}</span>` : '<span class="badge bg-warning text-dark">Chưa có mã</span>'}</td>
+                    <td>${u.gender || ''}</td>
+                    <td>
+                      <button class="btn btn-sm btn-warning edit-user-btn" data-uid="${u.id}"><i class="fas fa-edit"></i> Sửa</button>
+                      <button class="btn btn-sm btn-danger delete-user-btn" data-uid="${u.id}" data-name="${u.fullname || u.username}"><i class="fas fa-trash"></i> Xóa</button>
+                    </td>
+                  </tr>`).join('')}</tbody></table>
+                </div>`;
+          } else {
+              document.getElementById('adminClassTable').innerHTML = `
+                <div class="text-center py-5 bg-white shadow-sm" style="border-radius: 12px;">
+                   <i class="fas fa-folder-open fa-3x mb-3 text-warning"></i>
+                   <h5 class="fw-bold text-secondary">Lớp ${cls} hiện chưa có học sinh</h5>
+                   <p class="text-muted mb-0">Học sinh cần đăng ký tài khoản và chọn lớp này để danh sách được hiển thị.</p>
+                </div>`;
+          }
+            
+          document.querySelectorAll('.edit-user-btn').forEach(btn => btn.addEventListener('click', () => openEditUserModal(btn.dataset.uid)));
+          
+          document.querySelectorAll('.delete-user-btn').forEach(btn => btn.addEventListener('click', async () => {
+            const uid = btn.dataset.uid;
+            const uname = btn.dataset.name;
+            if(confirm(`Bạn có CHẮC CHẮN muốn xóa tài khoản của học sinh [ ${uname} ] không?`)) {
+              window.cachedData.users = window.cachedData.users.filter(u => String(u.id) !== String(uid));
+              showLoading('Đang xóa tài khoản...');
+              await saveToCloud();
+              hideLoading();
+              document.getElementById('adminClassSelect').dispatchEvent(new Event('change'));
+            }
+          }));
+        });
+
+        // 1. SỰ KIỆN: TỰ ĐỘNG CẤP MÃ
+        document.getElementById('autoFixIdsBtn').addEventListener('click', async () => {
+            const cls = document.getElementById('adminClassSelect').value;
+            if(!cls) return;
+            const allUsers = window.cachedData.users;
+            let count = 0;
+            allUsers.forEach((u, i) => {
+                if (u.class === cls && u.role !== 'superadmin' && (!u.studentId || u.studentId === '')) {
+                    allUsers[i].studentId = generateStudentId(u.class, u.role);
+                    count++;
+                }
+            });
+            if(count > 0) {
+                window.cachedData.users = allUsers;
+                showLoading(`Đang cấp ${count} mã ĐD...`);
+                await saveToCloud();
+                hideLoading();
+                document.getElementById('adminClassSelect').dispatchEvent(new Event('change'));
+            }
+        });
+
+        // 2. SỰ KIỆN: LÊN LỚP / CHUYỂN LỚP
+        document.getElementById('promoteClassBtn').addEventListener('click', () => {
+            const oldClass = document.getElementById('adminClassSelect').value;
+            if(!oldClass) return;
+
+            const modal = document.createElement('div'); modal.className = 'modal fade'; modal.id = 'promoteClassModal'; modal.tabIndex = -1;
+            modal.innerHTML = `
+              <div class="modal-dialog"><div class="modal-content">
+                <div class="modal-header bg-success text-white">
+                  <h5 class="modal-title"><i class="fas fa-level-up-alt"></i> Chuyển / Lên lớp</h5>
+                  <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                  <p>Bạn đang thao tác đưa toàn bộ học sinh lớp <strong>${oldClass}</strong> sang lớp mới.</p>
+                  <label class="fw-bold mb-2">Chọn lớp đích đến:</label>
+                  <select class="form-select mb-3 border-success" id="targetClassSelect">
+                      ${getClassOptionsHTML()}
+                  </select>
+                  <div class="alert alert-warning small mb-0">
+                      <strong>Lưu ý:</strong> Mã Định Danh sẽ tự động được cập nhật. Ví dụ: Từ <span class="text-danger">HS-${oldClass}-001</span> sẽ thành <span class="text-success">HS-[Lớp mới]-001</span>. Các dữ liệu cá nhân khác được giữ nguyên.
+                  </div>
+                </div>
+                <div class="modal-footer">
+                  <button class="btn btn-secondary" data-bs-dismiss="modal">Hủy</button>
+                  <button class="btn btn-success fw-bold" id="confirmPromoteBtn">Xác nhận Chuyển</button>
+                </div>
+              </div></div>`;
+            document.body.appendChild(modal);
+            const bsModal = new bootstrap.Modal(modal); bsModal.show();
+
+            document.getElementById('confirmPromoteBtn').onclick = async () => {
+                const targetClass = document.getElementById('targetClassSelect').value;
+                if (targetClass === oldClass) {
+                    alert('Lớp đích phải khác lớp hiện tại!');
+                    return;
+                }
+
+                const allUsers = window.cachedData.users;
+                let movedCount = 0;
+
+                allUsers.forEach((u, i) => {
+                    if (u.class === oldClass && u.role !== 'superadmin') {
+                        allUsers[i].class = targetClass;
+                        if (allUsers[i].studentId) {
+                            allUsers[i].studentId = allUsers[i].studentId.replace(oldClass, targetClass);
+                        }
+                        allUsers[i].group = '';
+                        movedCount++;
+                    }
+                });
+
+                if (movedCount > 0) {
+                    window.cachedData.users = allUsers;
+                    showLoading(`Đang chuyển ${movedCount} học sinh lên ${targetClass}...`);
+                    await saveToCloud();
+                    hideLoading();
+                    bsModal.hide();
+                    
+                    document.getElementById('adminClassSelect').value = '';
+                    // Reset về lại giao diện màn hình chờ ban đầu
+                    document.getElementById('adminClassTable').innerHTML = `
+                      <div class="text-center py-5 mt-2" style="background: white; border-radius: 12px; border: 2px dashed #cbd5e1;">
+                        <i class="fas fa-users-cog fa-4x mb-3" style="color: #94a3b8;"></i>
+                        <h5 class="fw-bold text-secondary">Chưa chọn lớp học</h5>
+                        <p class="text-muted mb-0">Vui lòng chọn một lớp từ menu thả xuống ở trên để xem và quản lý danh sách học sinh.</p>
+                      </div>`;
+                    document.getElementById('promoteClassBtn').classList.add('d-none');
+                    document.getElementById('autoFixIdsBtn').classList.add('d-none');
+                    alert(`Thành công! Đã chuyển toàn bộ ${movedCount} học sinh sang lớp ${targetClass}.`);
+                }
+            };
+            modal.addEventListener('hidden.bs.modal', () => modal.remove());
+        });
+
+        // 1. SỰ KIỆN: TỰ ĐỘNG CẤP MÃ
+        document.getElementById('autoFixIdsBtn').addEventListener('click', async () => {
+            const cls = document.getElementById('adminClassSelect').value;
+            if(!cls) return;
+            const allUsers = window.cachedData.users;
+            let count = 0;
+            allUsers.forEach((u, i) => {
+                if (u.class === cls && u.role !== 'superadmin' && (!u.studentId || u.studentId === '')) {
+                    allUsers[i].studentId = generateStudentId(u.class, u.role);
+                    count++;
+                }
+            });
+            if(count > 0) {
+                window.cachedData.users = allUsers;
+                showLoading(`Đang cấp ${count} mã ĐD...`);
+                await saveToCloud();
+                hideLoading();
+                document.getElementById('adminClassSelect').dispatchEvent(new Event('change'));
+            }
+        });
+
+        // 2. SỰ KIỆN: LÊN LỚP / CHUYỂN LỚP
+        document.getElementById('promoteClassBtn').addEventListener('click', () => {
+            const oldClass = document.getElementById('adminClassSelect').value;
+            if(!oldClass) return;
+
+            const modal = document.createElement('div'); modal.className = 'modal fade'; modal.id = 'promoteClassModal'; modal.tabIndex = -1;
+            modal.innerHTML = `
+              <div class="modal-dialog"><div class="modal-content">
+                <div class="modal-header bg-success text-white">
+                  <h5 class="modal-title"><i class="fas fa-level-up-alt"></i> Chuyển / Lên lớp</h5>
+                  <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                  <p>Bạn đang thao tác đưa toàn bộ học sinh lớp <strong>${oldClass}</strong> sang lớp mới.</p>
+                  <label class="fw-bold mb-2">Chọn lớp đích đến:</label>
+                  <select class="form-select mb-3 border-success" id="targetClassSelect">
+                      ${getClassOptionsHTML()}
+                  </select>
+                  <div class="alert alert-warning small mb-0">
+                      <strong>Lưu ý:</strong> Mã Định Danh sẽ tự động được cập nhật. Ví dụ: Từ <span class="text-danger">HS-${oldClass}-001</span> sẽ thành <span class="text-success">HS-[Lớp mới]-001</span>. Các dữ liệu cá nhân khác được giữ nguyên.
+                  </div>
+                </div>
+                <div class="modal-footer">
+                  <button class="btn btn-secondary" data-bs-dismiss="modal">Hủy</button>
+                  <button class="btn btn-success fw-bold" id="confirmPromoteBtn">Xác nhận Chuyển</button>
+                </div>
+              </div></div>`;
+            document.body.appendChild(modal);
+            const bsModal = new bootstrap.Modal(modal); bsModal.show();
+
+            document.getElementById('confirmPromoteBtn').onclick = async () => {
+                const targetClass = document.getElementById('targetClassSelect').value;
+                if (targetClass === oldClass) {
+                    alert('Lớp đích phải khác lớp hiện tại!');
+                    return;
+                }
+
+                const allUsers = window.cachedData.users;
+                let movedCount = 0;
+
+                allUsers.forEach((u, i) => {
+                    if (u.class === oldClass && u.role !== 'superadmin') {
+                        // 1. Đổi tên lớp
+                        allUsers[i].class = targetClass;
+                        // 2. Đổi chuỗi lớp trong Mã ĐD (Ví dụ: thay chữ 10A5 bằng 11A5)
+                        if (allUsers[i].studentId) {
+                            allUsers[i].studentId = allUsers[i].studentId.replace(oldClass, targetClass);
+                        }
+                        // 3. Reset tổ về rỗng khi sang lớp mới
+                        allUsers[i].group = '';
+                        movedCount++;
+                    }
+                });
+
+                if (movedCount > 0) {
+                    window.cachedData.users = allUsers;
+                    showLoading(`Đang chuyển ${movedCount} học sinh lên ${targetClass}...`);
+                    await saveToCloud();
+                    hideLoading();
+                    bsModal.hide();
+                    
+                    // Reset lại màn hình Admin
+                    document.getElementById('adminClassSelect').value = '';
+                    document.getElementById('adminClassTable').innerHTML = '';
+                    document.getElementById('promoteClassBtn').classList.add('d-none');
+                    document.getElementById('autoFixIdsBtn').classList.add('d-none');
+                    alert(`Thành công! Đã chuyển toàn bộ ${movedCount} học sinh sang lớp ${targetClass}.`);
+                }
+            };
+            modal.addEventListener('hidden.bs.modal', () => modal.remove());
+        });
+
+        // XỬ LÝ SỰ KIỆN: BẤM NÚT TỰ ĐỘNG CẤP MÃ
+        document.getElementById('autoFixIdsBtn').addEventListener('click', async () => {
+            const cls = document.getElementById('adminClassSelect').value;
+            if(!cls) return;
+            
+            const allUsers = window.cachedData.users;
+            let count = 0;
+            
+            // Dò tìm những ai đang trống Mã ĐD để cấp
+            allUsers.forEach((u, i) => {
+                if (u.class === cls && u.role !== 'superadmin' && (!u.studentId || u.studentId === '')) {
+                    // Hàm generateStudentId sẽ tự biết lấy số tiếp theo (008, 009...)
+                    allUsers[i].studentId = generateStudentId(u.class, u.role);
+                    count++;
+                }
+            });
+            
+            if(count > 0) {
+                window.cachedData.users = allUsers;
+                showLoading(`Hệ thống đang cấp ${count} mã ĐD...`);
+                await saveToCloud();
+                hideLoading();
+                
+                // Load lại bảng
+                document.getElementById('adminClassSelect').dispatchEvent(new Event('change'));
+            }
+        });
+      }
+
+      function openEditUserModal(userId) {
+        const user = window.cachedData.users.find(u => u.id == userId);
+        if (!user || user.username === 'admin_tong') return;
+        const modal = document.createElement('div'); modal.className = 'modal fade'; modal.id = 'editUserModal'; modal.tabIndex = -1;
+        modal.innerHTML = `
+          <div class="modal-dialog"><div class="modal-content"><div class="modal-header"><h5>Sửa học sinh</h5></div>
+          <div class="modal-body">
+            <input class="form-control mb-2" id="euFullname" value="${user.fullname||''}">
+            <input class="form-control mb-2" id="euDob" type="date" value="${user.dob||''}">
+            <select class="form-select mb-2" id="euGender"><option value="Nam" ${user.gender==='Nam'?'selected':''}>Nam</option><option value="Nữ" ${user.gender==='Nữ'?'selected':''}>Nữ</option></select>
+            <input class="form-control mb-2" id="euPhone" value="${user.phone||''}">
+            <input class="form-control" id="euEmail" value="${user.email||''}">
+          </div>
+          <div class="modal-footer"><button class="btn btn-lms" id="saveEditUser">Lưu</button></div></div></div>`;
+        document.body.appendChild(modal);
+        const bsModal = new bootstrap.Modal(modal); bsModal.show();
+        document.getElementById('saveEditUser').onclick = async () => {
+          const users = window.cachedData.users;
+          const idx = users.findIndex(u => u.id == userId);
+          if(idx !== -1) {
+            users[idx].fullname = document.getElementById('euFullname').value;
+            users[idx].dob = document.getElementById('euDob').value;
+            users[idx].gender = document.getElementById('euGender').value;
+            users[idx].phone = document.getElementById('euPhone').value;
+            users[idx].email = document.getElementById('euEmail').value;
+            window.cachedData.users = users;
+            showLoading('Đang lưu...');
+            await saveToCloud();
+            hideLoading();
+            bsModal.hide();
+            await renderAdminClasses(document.getElementById('tab-adminClasses'));
+          }
+        };
+        modal.addEventListener('hidden.bs.modal', () => modal.remove());
+      }
+
+      async function renderAdminGrades(container) {
+        container.innerHTML = `<h4 class="fw-bold mb-4" style="color:var(--lms-secondary)">Hồ sơ & Điểm số</h4>
+          <div class="row g-3 mb-4">
+            <div class="col-md-6">
+              <div class="lms-card h-100 shadow-sm" style="border-left: 4px solid var(--lms-primary);">
+                <h5 class="fw-bold text-primary"><i class="fas fa-globe"></i> File điểm Toàn trường</h5>
+                <p class="text-muted small mb-2">Đăng file lên, hệ thống giữ nguyên định dạng gốc.</p>
+                <div class="input-group mb-2">
+                    <input type="file" class="form-control" id="globalGradeFile">
+                    <button class="btn btn-lms fw-bold" id="uploadGlobalGrade"><i class="fas fa-upload"></i> Đăng file</button>
+                </div>
+                <div id="globalGradeList" class="mt-2"></div>
+              </div>
+            </div>
+
+            <div class="col-md-6">
+              <div class="lms-card h-100 shadow-sm" style="border-left: 4px solid var(--lms-accent);">
+                <h5 class="fw-bold text-warning"><i class="fas fa-users"></i> File điểm Theo lớp</h5>
+                <select class="form-select mb-2 border-warning" id="gradeClassSelect">
+                  <option value="" disabled selected>-- Chọn lớp để đăng file --</option>
+                  ${getClassOptionsHTML()}
+                </select>
+                <div class="input-group mb-2">
+                    <input type="file" class="form-control" id="classGradeFile">
+                    <button class="btn btn-accent fw-bold" id="uploadClassGrade"><i class="fas fa-upload"></i> Đăng file</button>
+                </div>
+                <div id="classGradeList" class="mt-2"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="lms-card shadow-sm border-0">
+             <h5 class="fw-bold text-secondary mb-3"><i class="fas fa-history"></i> Lịch sử điểm danh</h5>
+             <select class="form-select mb-3 border-secondary" id="attHistoryClassSelect" style="max-width: 300px;">
+               <option value="" disabled selected>-- Chọn lớp để xem lịch sử --</option>
+               ${getClassOptionsHTML()}
+             </select>
+             <div id="attHistoryArea"></div>
+          </div>`;
+
+        // Render file toàn trường
+        const renderGlobalGrades = () => {
+            const globals = Array.isArray(window.cachedData.grades['global']) ? window.cachedData.grades['global'] : [];
+            document.getElementById('globalGradeList').innerHTML = globals.length > 0
+                ? `<ul class="list-group">${globals.map(g => `<li class="list-group-item d-flex justify-content-between align-items-center px-2 py-1"><span class="text-truncate" style="max-width:80%; font-size: 0.9rem;"><i class="far fa-file-alt text-success"></i> ${g.fileName}</span> <button class="btn btn-sm text-danger delete-global-grade" data-name="${g.fileName}" title="Xóa"><i class="fas fa-trash"></i></button></li>`).join('')}</ul>`
+                : '<i class="text-muted small">Chưa có file nào</i>';
+
+            document.querySelectorAll('.delete-global-grade').forEach(btn => btn.onclick = async function() {
+                 if(confirm('Xóa file điểm toàn trường này?')) {
+                     const fname = this.dataset.name;
+                     window.cachedData.grades['global'] = window.cachedData.grades['global'].filter(g => g.fileName !== fname);
+                     showLoading('Đang xóa...'); await saveToCloud(); hideLoading(); renderGlobalGrades();
+                 }
+            });
+        };
+        renderGlobalGrades();
+
+        // Render file theo lớp
+        document.getElementById('gradeClassSelect').addEventListener('change', function() {
+            const cls = this.value;
+            const classFiles = Array.isArray(window.cachedData.grades[cls]) ? window.cachedData.grades[cls] : [];
+            document.getElementById('classGradeList').innerHTML = classFiles.length > 0
+                ? `<ul class="list-group">${classFiles.map(g => `<li class="list-group-item d-flex justify-content-between align-items-center px-2 py-1"><span class="text-truncate" style="max-width:80%; font-size: 0.9rem;"><i class="far fa-file-alt text-success"></i> ${g.fileName}</span> <button class="btn btn-sm text-danger delete-class-grade" data-name="${g.fileName}" data-cls="${cls}" title="Xóa"><i class="fas fa-trash"></i></button></li>`).join('')}</ul>`
+                : '<i class="text-muted small">Chưa có file nào cho lớp này</i>';
+
+            document.querySelectorAll('.delete-class-grade').forEach(btn => btn.onclick = async function() {
+                 if(confirm(`Xóa file điểm của lớp ${this.dataset.cls}?`)) {
+                     const fname = this.dataset.name; const c = this.dataset.cls;
+                     window.cachedData.grades[c] = window.cachedData.grades[c].filter(g => g.fileName !== fname);
+                     showLoading('Đang xóa...'); await saveToCloud(); hideLoading();
+                     document.getElementById('gradeClassSelect').dispatchEvent(new Event('change'));
+                 }
+            });
+        });
+
+        // Upload file Toàn trường
+        document.getElementById('uploadGlobalGrade').addEventListener('click', async () => {
+            const file = document.getElementById('globalGradeFile').files[0];
+            if(!file) return alert('Vui lòng chọn file!');
+            if(file.size > 500 * 1024) return alert('File quá nặng (tối đa 500KB)!');
+
+            const reader = new FileReader();
+            reader.onload = async function(e) {
+                const fileData = e.target.result;
+                const oldData = JSON.stringify(window.cachedData.grades['global'] || []);
+                if(!Array.isArray(window.cachedData.grades['global'])) window.cachedData.grades['global'] = [];
+                window.cachedData.grades['global'].push({ fileName: file.name, fileData: fileData });
+                showLoading('Đang đăng file toàn trường...'); 
+                try { await saveToCloud(); hideLoading(); renderGlobalGrades(); alert('Thành công!'); } 
+                catch(e) { hideLoading(); window.cachedData.grades['global'] = JSON.parse(oldData); alert('Lỗi kết nối server!'); }
+            };
+            reader.readAsDataURL(file);
+        });
+
+        // Upload file Theo lớp
+        document.getElementById('uploadClassGrade').addEventListener('click', async () => {
+            const cls = document.getElementById('gradeClassSelect').value;
+            const file = document.getElementById('classGradeFile').files[0];
+            if(!cls) return alert('Chọn lớp trước!');
+            if(!file) return alert('Chọn file trước!');
+            if(file.size > 500 * 1024) return alert('File quá nặng (tối đa 500KB)!');
+
+            const reader = new FileReader();
+            reader.onload = async function(e) {
+                const fileData = e.target.result;
+                const oldData = JSON.stringify(window.cachedData.grades[cls] || []);
+                if(!Array.isArray(window.cachedData.grades[cls])) window.cachedData.grades[cls] = [];
+                window.cachedData.grades[cls].push({ fileName: file.name, fileData: fileData });
+                showLoading('Đang đăng file theo lớp...'); 
+                try { await saveToCloud(); hideLoading(); document.getElementById('gradeClassSelect').dispatchEvent(new Event('change')); alert('Thành công!'); } 
+                catch(e) { hideLoading(); window.cachedData.grades[cls] = JSON.parse(oldData); alert('Lỗi kết nối server!'); }
+            };
+            reader.readAsDataURL(file);
+        });
+
+        // Lịch sử điểm danh (giữ nguyên logic cũ)
+        document.getElementById('attHistoryClassSelect').addEventListener('change', function() {
+          const cls = this.value;
+          const users = getUserList(true).filter(u => u.class === cls);
+          const atts = window.cachedData.attendance;
+          const classAtts = atts.filter(a => users.some(u => u.id == a.userId));
+          document.getElementById('attHistoryArea').innerHTML = `
+            <p>Tổng số lượt điểm danh: <strong>${classAtts.length}</strong></p>
+            <div class="table-responsive table-lms"><table class="table align-middle">
+            <thead class="table-dark"><tr><th>Học sinh</th><th>Ngày</th><th>Trạng thái</th><th>Lý do</th></tr></thead>
+            <tbody>${classAtts.map(a=>{
+                const u=users.find(u=>u.id==a.userId);
+                return`<tr><td class="fw-bold">${u?.fullname||''}</td><td>${a.date}</td><td><span class="badge ${a.status==='present'?'bg-success':(a.status==='late'?'bg-warning':'bg-danger')}">${a.status}</span></td><td>${a.reason||''}</td></tr>`
+            }).join('')}</tbody></table></div>`;
+        });
+      }
+
+      async function renderAdminLearning(container) {
+        // Tách giao diện làm 2 phần: TKB toàn trường & Tài liệu từng lớp
+        container.innerHTML = `
+          <h4 class="fw-bold mb-4" style="color:var(--lms-secondary)">Góc học tập (Admin)</h4>
+          
+          <div class="lms-card mb-4" style="border-left: 4px solid var(--lms-primary);">
+              <h5 class="fw-bold" style="color:var(--lms-primary)"><i class="fas fa-bullhorn"></i> TKB Toàn Trường</h5>
+              <p class="text-muted small mb-2">Đăng một TKB tại đây sẽ tự động áp dụng cho <strong>TẤT CẢ</strong> các lớp có trong hệ thống.</p>
+              <div class="input-group mb-2">
+                  <input type="file" class="form-control" id="tkbFileGlobal">
+                  <button class="btn btn-lms fw-bold" id="uploadTKBGlobal"><i class="fas fa-upload"></i> Đăng TKB cho tất cả lớp</button>
+              </div>
+              <div id="globalTkbStatus" class="mt-2"></div>
+          </div>
+
+          <div class="lms-card" style="border-left: 4px solid var(--lms-accent);">
+              <h5 class="fw-bold" style="color:var(--lms-accent)"><i class="fas fa-book"></i> Tài liệu theo từng lớp</h5>
+              <select class="form-select mb-3 border-warning" id="learningClassSelect">
+                <option value="" disabled selected>-- Chọn lớp để thêm tài liệu --</option>
+                ${getClassOptionsHTML()}
+              </select>
+              <div id="learningAdminArea"></div>
+          </div>
+        `;
+
+        // =====================================
+        // LOGIC 1: ĐĂNG TKB TOÀN TRƯỜNG
+        // =====================================
+        // Hiển thị TKB đang áp dụng (Lấy đại diện 1 lớp để kiểm tra)
+        const allClassesList = getAllClasses();
+        if (allClassesList.length > 0) {
+            const sampleClass = allClassesList[0];
+            const currentTkb = window.cachedData.schedules[sampleClass]?.timetable;
+            if (currentTkb) {
+                document.getElementById('globalTkbStatus').innerHTML = `TKB đang áp dụng: <strong class="text-success"><i class="far fa-file-excel"></i> ${currentTkb}</strong>`;
+            }
+        }
+
+        document.getElementById('uploadTKBGlobal').addEventListener('click', async () => {
+            const file = document.getElementById('tkbFileGlobal').files[0];
+            if(!file) {
+                alert("Vui lòng chọn file TKB trước!");
+                return;
+            }
+            
+            const schedAll = { ...window.cachedData.schedules };
+            const allClasses = getAllClasses(); // Lấy toàn bộ các lớp đang có học sinh
+            
+            if(allClasses.length === 0) {
+                alert("Hệ thống chưa có lớp nào. Cần có ít nhất 1 học sinh để áp dụng TKB!");
+                return;
+            }
+
+            // Vòng lặp: Gán TKB này cho TOÀN BỘ các lớp
+            allClasses.forEach(cls => {
+                if(!schedAll[cls]) schedAll[cls] = { cleaning: [] };
+                schedAll[cls].timetable = file.name;
+            });
+
+            window.cachedData.schedules = schedAll;
+            showLoading('Đang tải TKB lên cho toàn trường...');
+            await saveToCloud();
+            hideLoading();
+            
+            alert("Tuyệt vời! Đã cập nhật TKB thành công cho TẤT CẢ các lớp!");
+            await renderAdminLearning(container); // Tải lại trang
+        });
+
+        // =====================================
+        // LOGIC 2: ĐĂNG TÀI LIỆU CHO TỪNG LỚP
+        // =====================================
+        document.getElementById('learningClassSelect').addEventListener('change', function() {
+          const cls = this.value;
+          const materials = window.cachedData.materials[cls] || [];
+          
+          document.getElementById('learningAdminArea').innerHTML = cls ? `
+            <div class="mt-2">
+              <label><strong>Danh sách tài liệu lớp ${cls}:</strong></label>
+              <ul class="list-group mb-3 mt-1">
+                  ${materials.length > 0 
+                    ? materials.map(m=>`<li class="list-group-item"><i class="far fa-file-alt text-secondary"></i> ${m.name} (${m.fileName})</li>`).join('') 
+                    : '<li class="list-group-item text-muted fst-italic">Chưa có tài liệu nào</li>'}
+              </ul>
+              <div class="row g-2">
+                  <div class="col-md-5"><input class="form-control" id="matNameAdmin" placeholder="Tên tài liệu (VD: Đề cương Toán)"></div>
+                  <div class="col-md-5"><input type="file" class="form-control" id="matFileAdmin"></div>
+                  <div class="col-md-2"><button class="btn btn-warning text-dark w-100 fw-bold" id="addMaterialAdmin">Thêm</button></div>
+              </div>
+            </div>` : '';
+            
+          // Nút thêm tài liệu
+          document.getElementById('addMaterialAdmin')?.addEventListener('click', async () => {
+            const name = document.getElementById('matNameAdmin').value.trim();
+            const file = document.getElementById('matFileAdmin').files[0];
+            
+            if(!name || !file) {
+                alert("Vui lòng nhập tên tài liệu và chọn file đính kèm!");
+                return;
+            }
+
+            const mats = { ...window.cachedData.materials };
+            if(!mats[cls]) mats[cls] = [];
+            mats[cls] = [...mats[cls], { name, fileName: file.name }];
+            window.cachedData.materials = mats;
+            
+            showLoading('Đang tải tài liệu lên...');
+            await saveToCloud();
+            hideLoading();
+            
+            // Tự động load lại khu vực tài liệu của lớp vừa chọn
+            document.getElementById('learningClassSelect').dispatchEvent(new Event('change'));
+          });
+        });
+      }
+
+      async function renderAdminPermissions(container) {
+        container.innerHTML = `<h4 class="fw-bold" style="color:var(--lms-secondary)">Phân quyền & Sinh mã</h4>
+          <div class="row">
+            <div class="col-md-6"><h5>Sinh mã Auth</h5>
+              <select class="form-select mb-2" id="codeRole"><option value="bcs">Ban Cán Sự</option><option value="superadmin">Admin Tổng</option></select>
+              <button class="btn btn-accent" id="generateCode">Tạo mã</button>
+              <div class="mt-2" id="generatedCode"></div>
+            </div>
+            <div class="col-md-6"><h5>Phân quyền lớp</h5>
+              <select class="form-select mb-3" id="permClassSelect">
+                <option value="" disabled selected>-- Chọn lớp --</option>
+                ${getClassOptionsHTML()}
+              </select>
+            <div id="permTable"></div>
+          </div>
+        </div>`;
+        document.getElementById('generateCode').addEventListener('click', async () => {
+          const role = document.getElementById('codeRole').value;
+          const code = Math.random().toString(36).substring(2, 8).toUpperCase();
+          window.cachedData.authCodes.push({ code, role });
+          showLoading('Đang tạo mã...');
+          await saveToCloud();
+          hideLoading();
+          document.getElementById('generatedCode').innerHTML = `<div class="alert alert-success">Mã cho ${role}: <strong>${code}</strong></div>`;
+        });
+        document.getElementById('permClassSelect').addEventListener('change', function() {
+          const cls = this.value;
+          const users = getUserList(true).filter(u => u.class === cls);
+          document.getElementById('permTable').innerHTML = `
+            <table class="table table-lms"><thead><tr><th>Họ tên</th><th>Mã ĐD</th><th>Vai trò</th><th>Đổi</th></tr></thead>
+            <tbody>${users.map(u=>`<tr><td>${u.fullname}</td><td>${u.studentId}</td><td>${u.role}</td>
+              <td><select class="form-select perm-role" data-uid="${u.id}">
+                <option value="student" ${u.role==='student'?'selected':''}>Học sinh</option>
+                <option value="bcs" ${u.role==='bcs'?'selected':''}>BCS</option>
+                <option value="to_truong" ${u.role==='to_truong'?'selected':''}>Tổ trưởng</option>
+              </select><button class="btn btn-sm btn-outline-primary mt-1 save-perm" data-uid="${u.id}">Lưu</button></td></tr>`).join('')}</tbody></table>`;
+          document.querySelectorAll('.save-perm').forEach(btn => btn.addEventListener('click', async () => {
+            const uid = btn.dataset.uid;
+            const newRole = document.querySelector(`.perm-role[data-uid="${uid}"]`).value;
+            const allUsers = window.cachedData.users;
+            const idx = allUsers.findIndex(u => u.id == uid);
+            if(idx !== -1) {
+              allUsers[idx].role = newRole;
+              allUsers[idx].studentId = generateStudentId(allUsers[idx].class, newRole);
+              window.cachedData.users = allUsers;
+              showLoading('Đang lưu...');
+              await saveToCloud();
+              hideLoading();
+              await renderAdminPermissions(container);
+            }
+          }));
+        });
+      }
+
+      // ========== SETUP PROFILE (sau đăng ký) ==========
+      // ========== SETUP PROFILE (sau đăng ký) ==========
+      function showSetupProfile(user) {
+        document.getElementById('authScreen').innerHTML = `
+          <div class="auth-card">
+            <div class="d-flex align-items-center mb-3"><button id="backToLoginBtn" class="btn btn-outline-secondary btn-sm me-2"><i class="fas fa-arrow-left"></i></button><h3 class="mb-0">Thiết lập hồ sơ</h3></div>
+            
+            <div class="alert alert-warning py-2 mb-3" style="font-size: 0.85rem;">
+                <strong>⚠️ Chú ý:</strong> Bạn phải điền đầy đủ thông tin để được cấp Mã Định Danh. Nếu không hoàn thành trong vòng 24h, hệ thống sẽ tự động xóa tài khoản!
+            </div>
+            
+            <form id="setupForm">
+              <input class="form-control mb-2" id="sFullname" placeholder="Họ tên" required>
+              <input class="form-control mb-2" value="${user.class}" readonly>
+              <input class="form-control mb-2" id="sDob" type="date" required>
+              <select class="form-select mb-2" id="sGender"><option value="Nam">Nam</option><option value="Nữ">Nữ</option></select>
+              <input class="form-control mb-2" id="sPhone" placeholder="SĐT">
+              <input class="form-control mb-2" id="sEmail" placeholder="Email">
+              <input class="form-control mb-2" id="sAddressHome" placeholder="Địa chỉ nơi ở (Nhập thủ công)">
+              <button type="submit" class="btn btn-lms w-100">Hoàn tất</button>
+            </form>
+          </div>`;
+        document.getElementById('backToLoginBtn').onclick = () => location.reload();
+        document.getElementById('setupForm').onsubmit = async (e) => {
+          e.preventDefault();
+          const users = window.cachedData.users;
+          const idx = users.findIndex(u => u.id == user.id);
+          if(idx === -1) return;
+          const fullname = document.getElementById('sFullname').value.trim();
+          if(users.some(u => u.class === user.class && u.fullname === fullname && u.id != user.id)) {
+            alert('Học sinh cùng họ tên và lớp đã tồn tại!'); return;
+          }
+          users[idx].fullname = fullname;
+          users[idx].dob = document.getElementById('sDob').value;
+          users[idx].gender = document.getElementById('sGender').value;
+          users[idx].phone = document.getElementById('sPhone').value;
+          users[idx].email = document.getElementById('sEmail').value;
+          users[idx].addressHome = document.getElementById('sAddressHome').value;
+          users[idx].studentId = generateStudentId(user.class, user.role);
+          window.cachedData.users = users;
+          showLoading('Đang lưu hồ sơ...');
+          await saveToCloud();
+          const updatedUser = users[idx];
+          sessionStorage.setItem('currentUser', JSON.stringify(updatedUser));
+          hideLoading();
+          await showDashboard(updatedUser);
+        };
+      }
+
+      // ========== EVENT LISTENERS ==========
+      document.getElementById('showLogin').onclick = () => {
+        document.getElementById('loginForm').style.display = 'block';
+        document.getElementById('registerForm').style.display = 'none';
+        document.getElementById('showLogin').classList.add('active');
+        document.getElementById('showRegister').classList.remove('active');
+        document.getElementById('authTitle').textContent = 'Đăng nhập';
+      };
+      document.getElementById('showRegister').onclick = () => {
+        document.getElementById('loginForm').style.display = 'none';
+        document.getElementById('registerForm').style.display = 'block';
+        document.getElementById('showRegister').classList.add('active');
+        document.getElementById('showLogin').classList.remove('active');
+        document.getElementById('authTitle').textContent = 'Đăng ký';
+      };
+      document.getElementById('loginForm').onsubmit = async (e) => {
+        e.preventDefault();
+        const username = document.getElementById('loginUsername').value.trim();
+        const password = document.getElementById('loginPassword').value;
+        showLoading('Đang đăng nhập...');
+        const result = await login(username, password);
+        hideLoading();
+        
+        if(result.success) {
+          const u = result.user;
+          
+          // KIỂM TRA THÔNG TIN ĐẦY ĐỦ (MÃ ĐD)
+          if (u.role !== 'superadmin' && (!u.studentId || u.studentId === '')) {
+             if (!u.createdAt) u.createdAt = Date.now(); // Cấp giờ cho tài khoản cũ
+             const hoursPassed = (Date.now() - u.createdAt) / (1000 * 60 * 60);
+             
+             if (hoursPassed > 24) { // NẾU QUÁ 24H -> XÓA
+                 window.cachedData.users = window.cachedData.users.filter(user => user.id !== u.id);
+                 
+                 // Gửi thông báo cho BCS
+                 if(!window.cachedData.schedules[u.class]) window.cachedData.schedules[u.class] = {};
+                 if(!window.cachedData.schedules[u.class].sysNotifs) window.cachedData.schedules[u.class].sysNotifs = [];
+                 window.cachedData.schedules[u.class].sysNotifs.push(`Hệ thống đã tự xóa tài khoản "${u.username}" do không cập nhật thông tin sau 24h.`);
+                 
+                 showLoading('Tài khoản quá hạn, đang dọn dẹp...');
+                 await saveToCloud();
+                 hideLoading();
+                 document.getElementById('authMessage').innerHTML = `<div class="alert alert-danger">Tài khoản của bạn đã bị xóa do không cập nhật hồ sơ trong 24h! Vui lòng tạo tài khoản mới.</div>`;
+                 return;
+             } else { // CHƯA QUÁ 24H -> BẮT CẬP NHẬT
+                 document.getElementById('authMessage').innerHTML = '';
+                 alert(`CẢNH BÁO: Bạn còn ${Math.floor(24 - hoursPassed)} giờ để hoàn tất hồ sơ. Nếu không tài khoản sẽ bị xóa!`);
+                 showSetupProfile(u);
+                 return;
+             }
+          }
+          
+          sessionStorage.setItem('currentUser', JSON.stringify(u));
+          await showDashboard(u);
+        } else {
+          document.getElementById('authMessage').innerHTML = `<div class="alert alert-danger">${result.message}</div>`;
+        }
+      };
+      document.getElementById('regRole').onchange = function() {
+        const role = this.value;
+        document.getElementById('regCodeGroup').style.display = (role === 'bcs' || role === 'superadmin') ? 'block' : 'none';
+        document.getElementById('regClassGroup').style.display = role === 'superadmin' ? 'none' : 'block';
+      };
+      document.getElementById('regPassword').oninput = function() {
+        document.getElementById('passwordFeedback').textContent = validatePassword(this.value) ? '' : 'Mật khẩu phải có ít nhất 1 chữ hoa, 1 chữ thường, 1 ký tự đặc biệt';
+      };
+      document.getElementById('registerForm').onsubmit = async (e) => {
+        e.preventDefault();
+        const username = document.getElementById('regUsername').value.trim();
+        const password = document.getElementById('regPassword').value;
+        const role = document.getElementById('regRole').value;
+        const classSelected = role === 'superadmin' ? '' : document.getElementById('regClass').value;
+        const code = document.getElementById('regCode')?.value;
+        showLoading('Đang đăng ký...');
+        const result = await register(username, password, role, classSelected, code);
+        hideLoading();
+        if(result.success) {
+          document.getElementById('authMessage').innerHTML = '';
+          showSetupProfile(result.user);
+        } else {
+          document.getElementById('authMessage').innerHTML = `<div class="alert alert-danger">${result.message}</div>`;
+        }
+      };
+
+      // Fill class options on page load
+      document.getElementById('regClass').innerHTML = getClassOptionsHTML();
+
+      // Tự động đăng nhập nếu có session
+      const saved = sessionStorage.getItem('currentUser');
+      if(saved) {
+        try {
+          const user = JSON.parse(saved);
+          (async () => {
+            showLoading('Đang khôi phục phiên...');
+            await loadAllDataToCache();
+            const exists = window.cachedData.users.find(u => u.id == user.id);
+            hideLoading();
+            if(exists) {
+              await showDashboard(exists);
+            } else {
+              sessionStorage.removeItem('currentUser');
+            }
+          })();
+        } catch(e) {
+          sessionStorage.removeItem('currentUser');
+        }
+      }
+    })();
+  </script>
+</body>
+</html>
